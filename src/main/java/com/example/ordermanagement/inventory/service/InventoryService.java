@@ -1,6 +1,8 @@
 package com.example.ordermanagement.inventory.service;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -105,23 +107,24 @@ public class InventoryService {
             throw new IllegalArgumentException("At least one product is required");
         }
 
-        Map<Long, Inventory> inventoriesByProductId =
-            inventoryRepository.findAllByProductIdIn(productQuantities.keySet())
-                .stream()
-                .collect(Collectors.toMap(
-                    inventory -> inventory.getProduct().getId(),
-                    Function.identity()
-                ));
+        Map<Long, Inventory> inventoriesByProductId = new HashMap<>();
+        List<Long> sortedProductIds = productQuantities.keySet()
+            .stream()
+            .sorted()
+            .toList();
 
-        if (inventoriesByProductId.size() != productQuantities.size()) {
-            throw new InventoryNotFoundException(
-                "Inventory records are missing for one or more products"
-            );
+        for (Long productId: sortedProductIds) {
+            Inventory inventory = inventoryRepository
+                .findByProductForUpdate(productId)
+                .orElseThrow(() -> 
+                    new InventoryNotFoundException("Inventory not found")
+                );
+            inventoriesByProductId.put(productId, inventory);
         }
 
-        for (Map.Entry<Long, Integer> entry : productQuantities.entrySet()) {
-            Inventory inventory = inventoriesByProductId.get(entry.getKey());
-            inventory.reserveStock(entry.getValue());
+        for (Long productId: sortedProductIds) {
+            Inventory inventory = inventoriesByProductId.get(productId);
+            inventory.reserveStock(productQuantities.get(productId));
         }
     }
 
@@ -171,6 +174,14 @@ public class InventoryService {
             }
             inventory.releaseStock(entry.getValue());
         }
+    }
+
+    @Transactional 
+    public void pessimisticLockExperiment(Long productId) {
+        Inventory inventory = inventoryRepository.findByProductForUpdate(productId)
+            .orElseThrow(() -> new InventoryNotFoundException("Inventory not found"));
+        
+        System.out.println("Lock acquired : " + inventory.getId());
     }
 
 }

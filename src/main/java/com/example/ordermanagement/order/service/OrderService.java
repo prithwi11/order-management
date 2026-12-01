@@ -12,12 +12,12 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.example.ordermanagement.customer.entity.Customer;
 import com.example.ordermanagement.customer.exception.CustomerNotFoundException;
 import com.example.ordermanagement.customer.repository.CustomerRepository;
+import com.example.ordermanagement.inventory.entity.Inventory;
 import com.example.ordermanagement.inventory.service.InventoryService;
 import com.example.ordermanagement.order.dto.request.CreateOrderRequest;
 import com.example.ordermanagement.order.dto.request.CreateOrderRequest.CreateOrderItemRequest;
@@ -31,6 +31,8 @@ import com.example.ordermanagement.product.exception.ProductNotFoundException;
 import com.example.ordermanagement.product.repository.ProductRepository;
 
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service 
 public class OrderService {
@@ -45,6 +47,7 @@ public class OrderService {
         this.orderRepository = orderRepository;
         this.inventoryService = inventoryService;
     }
+
 
     private static final DateTimeFormatter REF_DATE_FORMAT =
         DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC);
@@ -163,5 +166,27 @@ public class OrderService {
             quantities.merge(item.getProduct().getId(), item.getQuantity(), Integer::sum);
         }
         return quantities;
+    }
+
+    public void inspectTransactionProxy(Object injectedBean) {
+        System.out.println("Is AOP Proxy: "
+                + AopUtils.isAopProxy(injectedBean));
+
+        System.out.println("Is CGLIB Proxy: "
+                + AopUtils.isCglibProxy(injectedBean));
+
+        System.out.println("Is Target AOP Proxy: "
+            + AopUtils.isAopProxy(this));
+
+        System.out.println("Transaction Active: "
+                + TransactionSynchronizationManager.isActualTransactionActive());
+    }
+
+    @Transactional 
+    public void inspectActiveTransaction() {
+        System.out.println(
+            "Transaction Active: "
+                + TransactionSynchronizationManager.isActualTransactionActive()
+        );
     }
 }

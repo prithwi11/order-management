@@ -6,8 +6,13 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.example.ordermanagement.inventory.entity.Inventory;
+
+import jakarta.persistence.LockModeType;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @EntityGraph (attributePaths = "product")
@@ -18,4 +23,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
 
     boolean existsByProductId(Long productId);
     List<Inventory> findAllByProductIdIn(Collection<Long> productIds);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Inventory i WHERE i.product.id = :productId") // Use i.productId if it's a plain Long field
+    Optional<Inventory> findByProductForUpdate(@Param("productId") Long productId);
 } 
